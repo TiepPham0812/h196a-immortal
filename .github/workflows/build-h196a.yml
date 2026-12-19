@@ -1,0 +1,83 @@
+name: H196A V9 full OpenWrt build check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'target/**'
+      - 'scripts/check-full.py'
+      - 'scripts/stage-vm.sh'
+      - 'scripts/test-upgrade-guards.sh'
+      - 'scripts/stage-ram.sh'
+      - 'scripts/prepare-h196a.sh'
+      - 'scripts/mkfactory-h196a.py'
+      - '.github/workflows/build-h196a.yml'
+permissions:
+  contents: read
+jobs:
+  build-h196a:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Exercise upgrade guards with simulated MTD attributes
+        run: sh scripts/test-upgrade-guards.sh
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex libncurses-dev libssl-dev \
+            python3 python3-setuptools rsync unzip zlib1g-dev file wget gawk \
+            gettext xsltproc device-tree-compiler squashfs-tools qemu-user qemu-utils
+      - name: Prepare pinned H196A V9 OpenWrt tree
+        run: bash scripts/prepare-h196a.sh "$RUNNER_TEMP/openwrt-h196a"
+      - name: Compile full H196A V9 OpenWrt images
+        run: |
+          cd "$RUNNER_TEMP/openwrt-h196a"
+          make -j8 download
+          make -j"$(nproc)" || make -j1 V=s
+      - name: Check RAM image, kernel, board, root filesystem and ARM userspace
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/openwrt-h196a/bin/targets/sanechips/generic"
+          python3 scripts/check-full.py "$out" | tee "$RUNNER_TEMP/ram-check.log"
+      - name: Collect RAM image and evidence
+        run: bash scripts/stage-ram.sh "$RUNNER_TEMP/openwrt-h196a" full "$RUNNER_TEMP/ram"
+      - name: Upload factory and sysupgrade images
+        uses: actions/upload-artifact@v4
+        with:
+          name: h196a-v9-flash-images-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/openwrt-h196a/bin/targets/sanechips/generic/*factory.bin
+            ${{ runner.temp }}/openwrt-h196a/bin/targets/sanechips/generic/*sysupgrade.bin
+            ${{ runner.temp }}/openwrt-h196a/bin/targets/sanechips/generic/sha256sums
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload experimental RAM build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: h196a-v9-full-RAM-ONLY-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ram/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Download the uploaded artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: h196a-v9-full-RAM-ONLY-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/roundtrip/
+      - name: Verify downloaded files against original hashes
+        run: |
+          cd "$RUNNER_TEMP/roundtrip"
+          cmp SHA256SUMS "$RUNNER_TEMP/ram/SHA256SUMS"
+          sha256sum --strict -c "$RUNNER_TEMP/ram/SHA256SUMS"
+          diff -qr "$RUNNER_TEMP/ram" .
+
+      - name: Convert verified components to temporary QEMU test disks
+        run: bash scripts/stage-vm.sh "$RUNNER_TEMP/openwrt-h196a/bin/targets/sanechips/generic" "$RUNNER_TEMP/vm"
+      - name: Save QEMU disks for off-device tests
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: h196a-v9-QEMU-ONLY-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vm/
+          if-no-files-found: error
+          retention-days: 1
