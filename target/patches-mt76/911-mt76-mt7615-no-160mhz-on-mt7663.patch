@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: H196A OpenWrt Port <h196a@openwrt.local>
+Date: Sun, 20 Dec 2026 21:10:00 +0700
+Subject: [PATCH] wifi: mt76: mt7615: do not advertise 160 MHz on MT7663
+
+mt7615_cap_dbdc_disable() sets SHORT_GI_160 and
+SUPP_CHAN_WIDTH_160_80PLUS80MHZ unconditionally, so MT7663/MT7613
+reports VHT160 and VHT80+80. The chip is 80 MHz only. As a station,
+mac80211 then builds a 160 MHz chandef against APs that operate at
+160 MHz (VHT CCFS0=106 CCFS1=114 on channel 100) and every
+authentication frame fails within ~3 ms ("authentication ... timed
+out"), while 80 MHz APs work at VHT80 2x2. Keep the 160 MHz
+capabilities for MT7615 only.
+
+See also openwrt/mt76#945 (MT7613BE STA cannot connect to 160 MHz APs).
+---
+--- a/mt7615/init.c
++++ b/mt7615/init.c
+@@ -442,9 +442,14 @@
+ static void
+ mt7615_cap_dbdc_disable(struct mt7615_dev *dev)
+ {
+-	dev->mphy.sband_5g.sband.vht_cap.cap |=
+-			IEEE80211_VHT_CAP_SHORT_GI_160 |
+-			IEEE80211_VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
++	/* MT7663/MT7613 is limited to 80 MHz: advertising 160/80+80 makes a
++	 * station pick a 160 MHz chandef against such APs and every frame
++	 * on that channel fails to transmit.
++	 */
++	if (!is_mt7663(&dev->mt76))
++		dev->mphy.sband_5g.sband.vht_cap.cap |=
++				IEEE80211_VHT_CAP_SHORT_GI_160 |
++				IEEE80211_VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
+ 	dev->mphy.antenna_mask = dev->chainmask;
+ 	dev->mphy.chainmask = dev->chainmask;
+ 	dev->mphy.hw->wiphy->available_antennas_rx = dev->chainmask;
