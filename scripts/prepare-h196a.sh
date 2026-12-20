@@ -93,6 +93,7 @@ for setting in \
     PACKAGE_kmod-mt7603 \
     PACKAGE_kmod-mt7615e \
     PACKAGE_kmod-mt7663-firmware-ap \
+    PACKAGE_kmod-mt7663-firmware-sta \
     PACKAGE_wpad-mesh-mbedtls \
     PACKAGE_kmod-batman-adv \
     PACKAGE_batctl-default \
