@@ -7,6 +7,9 @@ Tách từ `gianguyen14/h196a-openwrt` (commit `2c6ef39`, 19/12/2026) và **khô
 
 - **Sửa 5 GHz:** MT7613BE chỉ chạy 5 GHz nhưng mt76 nạp nó qua nhánh MT7663 hai băng, nên radio1 hiện thêm 14 kênh 2.4 GHz.
   Device tree thêm `ieee80211-freq-limit = <5000000 6000000>` cho radio1 (`target/dts/zx279128s-zte-zxhn-h196a-v9.dts`).
+- **Sửa client 5 GHz trên kênh DFS (52–144):** driver mt7615 báo firmware chế độ DFS cả khi chỉ chạy client,
+  firmware MT7663 chặn phát nên client không xác thực được. Bản vá `target/patches-mt76/910-*.patch` chỉ bật chế độ DFS
+  khi có interface AP/mesh/IBSS đang phát beacon.
 - **Cấu hình mặc định** (`target/base-files/etc/uci-defaults/98-h196a-local`, chạy ở lần khởi động đầu):
   LAN `192.168.41.1/24`, hostname `H196A`, múi giờ Asia/Ho Chi Minh, Country Code Wi-Fi `VN`.
 - **Tự đăng Release:** mỗi lần build trên nhánh `main` thành công, GitHub Actions tạo một Release `build-N` chứa

@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: H196A OpenWrt Port <h196a@openwrt.local>
+Date: Sun, 20 Dec 2026 08:30:00 +0700
+Subject: [PATCH] wifi: mt76: mt7615: only use CH_SWITCH_DFS when beaconing
+
+mt7615_mcu_set_chan_info() tells the firmware CH_SWITCH_DFS whenever the
+channel is not usable for beaconing (DFS channel without completed CAC).
+On MT7663/MT7613 the firmware then holds TX on that channel, so a pure
+client (STA) interface cannot transmit: on ZTE ZXHN H196A V9 every
+authentication to a 5 GHz AP on a DFS channel (e.g. channel 104,
+5520 MHz, received at -44 dBm) fails three times within ~6 ms with
+"authentication ... timed out", while 2.4 GHz and non-DFS 5 GHz work.
+
+A station does not radiate before hearing the AP, so it does not need
+the DFS channel-switch mode. Only request it when an AP, mesh or IBSS
+interface (one that beacons) is active on the phy.
+---
+--- a/mt7615/mcu.c
++++ b/mt7615/mcu.c
+@@ -2133,6 +2133,33 @@
+ 	return width_to_bw[chandef->width];
+ }
+ 
++static void
++mt7615_mcu_beaconing_vif_iter(void *priv, u8 *mac, struct ieee80211_vif *vif)
++{
++	bool *beaconing = priv;
++
++	switch (vif->type) {
++	case NL80211_IFTYPE_AP:
++	case NL80211_IFTYPE_MESH_POINT:
++	case NL80211_IFTYPE_ADHOC:
++		*beaconing = true;
++		break;
++	default:
++		break;
++	}
++}
++
++static bool mt7615_mcu_phy_beaconing(struct mt7615_phy *phy)
++{
++	bool beaconing = false;
++
++	ieee80211_iterate_active_interfaces_atomic(phy->mt76->hw,
++						   IEEE80211_IFACE_ITER_RESUME_ALL,
++						   mt7615_mcu_beaconing_vif_iter,
++						   &beaconing);
++	return beaconing;
++}
++
+ int mt7615_mcu_set_chan_info(struct mt7615_phy *phy, int cmd)
+ {
+ 	struct mt7615_dev *dev = phy->dev;
+@@ -2171,7 +2198,8 @@
+ 	else if (phy->mt76->offchannel)
+ 		req.switch_reason = CH_SWITCH_SCAN_BYPASS_DPD;
+ 	else if (!cfg80211_reg_can_beacon(phy->mt76->hw->wiphy, chandef,
+-					  NL80211_IFTYPE_AP))
++					  NL80211_IFTYPE_AP) &&
++		 mt7615_mcu_phy_beaconing(phy))
+ 		req.switch_reason = CH_SWITCH_DFS;
+ 	else
+ 		req.switch_reason = CH_SWITCH_NORMAL;
