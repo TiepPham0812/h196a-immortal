@@ -10,9 +10,6 @@ Tách từ `gianguyen14/h196a-openwrt` (commit `2c6ef39`, 19/12/2026) và **khô
 - **Sửa client 5 GHz trên kênh DFS (52–144):** driver mt7615 báo firmware chế độ DFS cả khi chỉ chạy client,
   firmware MT7663 chặn phát nên client không xác thực được. Bản vá `target/patches-mt76/910-*.patch` chỉ bật chế độ DFS
   khi có interface AP/mesh/IBSS đang phát beacon.
-- **Firmware client cho chip 5 GHz (MT7663):** thêm `kmod-mt7663-firmware-sta` (`mt7663pr2h.bin` + `mt7663_n9_v3.bin`).
-  Driver ưu tiên firmware này; firmware AP cũ vẫn có sẵn. Muốn quay lại firmware AP: thêm dòng
-  `mt7615_common prefer_offload_fw=0` vào `/etc/modules.d/mt7615-common` rồi khởi động lại.
 - **Cấu hình mặc định** (`target/base-files/etc/uci-defaults/98-h196a-local`, chạy ở lần khởi động đầu):
   LAN `192.168.41.1/24`, hostname `H196A`, múi giờ Asia/Ho Chi Minh, Country Code Wi-Fi `VN`.
 - **Tự đăng Release:** mỗi lần build trên nhánh `main` thành công, GitHub Actions tạo một Release `build-N` chứa
