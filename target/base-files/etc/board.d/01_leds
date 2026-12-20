@@ -8,7 +8,10 @@ board=$(board_name)
 
 case "$board" in
 zte,zxhn-h196a-v9)
-	ucidef_set_led_netdev "wan" "WAN" "green:status" "wan" "link tx rx"
+	# The board has a single tri-colour status LED (green = running).
+	# Do not bind it to the wired WAN port: with a Wi-Fi uplink and no WAN
+	# cable it would stay dark, so leave green to the running state.
+	:
 	;;
 esac
 
