@@ -57,6 +57,7 @@ chmod +x "$target/base-files/etc/board.d/01_leds" \
          "$target/base-files/etc/hotplug.d/ieee80211/05-fix-wifi-mac" \
          "$target/base-files/etc/init.d/h196a-trial" \
          "$target/base-files/etc/rc.wps/10-h196a-trial" \
+         "$target/base-files/etc/uci-defaults/98-h196a-local" \
          "$target/base-files/etc/uci-defaults/99-h196a-tuning" \
          "$target/base-files/usr/sbin/h196a-trial-daemon" \
          "$target/base-files/usr/sbin/h196a-trial-keep" \

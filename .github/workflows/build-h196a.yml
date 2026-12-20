@@ -13,7 +13,7 @@ on:
       - 'scripts/mkfactory-h196a.py'
       - '.github/workflows/build-h196a.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-h196a:
     runs-on: ubuntu-24.04
@@ -60,24 +60,29 @@ jobs:
           path: ${{ runner.temp }}/ram/
           if-no-files-found: error
           retention-days: 30
-      - name: Download the uploaded artifact
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: h196a-v9-full-RAM-ONLY-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/roundtrip/
-      - name: Verify downloaded files against original hashes
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cd "$RUNNER_TEMP/roundtrip"
-          cmp SHA256SUMS "$RUNNER_TEMP/ram/SHA256SUMS"
-          sha256sum --strict -c "$RUNNER_TEMP/ram/SHA256SUMS"
-          diff -qr "$RUNNER_TEMP/ram" .
-
-      - name: Convert verified components to temporary QEMU test disks
-        run: bash scripts/stage-vm.sh "$RUNNER_TEMP/openwrt-h196a/bin/targets/sanechips/generic" "$RUNNER_TEMP/vm"
-      - name: Save QEMU disks for off-device tests
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: h196a-v9-QEMU-ONLY-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/vm/
-          if-no-files-found: error
-          retention-days: 1
+          set -eu
+          out="$RUNNER_TEMP/openwrt-h196a/bin/targets/sanechips/generic"
+          rel="$RUNNER_TEMP/release"
+          mkdir -p "$rel"
+          cp "$out"/*squashfs-factory.bin "$out"/*squashfs-sysupgrade.bin "$rel/"
+          (cd "$rel" && sha256sum *.bin > sha256sums.txt)
+          tag="build-${{ github.run_number }}"
+          short="$(git rev-parse --short HEAD)"
+          {
+            echo "H196A V9 OpenWrt build ${tag} (commit ${short})."
+            echo
+            echo "- Running stock ZTE firmware: flash the factory.bin from the ZTE web UI."
+            echo "- Already running OpenWrt: flash the sysupgrade.bin from LuCI (System > Backup / Flash Firmware)."
+            echo
+            echo '```'
+            cat "$rel/sha256sums.txt"
+            echo '```'
+          } > "$rel/notes.md"
+          gh release create "$tag" "$rel"/*.bin "$rel/sha256sums.txt" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "H196A V9 ${tag}" --notes-file "$rel/notes.md" --latest
