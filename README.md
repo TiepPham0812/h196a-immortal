@@ -23,8 +23,10 @@ Tách từ `gianguyen14/h196a-openwrt` (commit `2c6ef39`, 19/12/2026) và **khô
 | Firmware ZTE gốc (Brazil `V9.0.0P3_ZT196`, C3–C13…) | `*-squashfs-factory.bin` | Web ZTE → Management & Diagnosis → System Management → Software Upgrade |
 | OpenWrt | `*-squashfs-sysupgrade.bin` | LuCI → System → Backup / Flash Firmware |
 
-Sau khi nạp từ firmware gốc, máy chạy thử 15 phút: bấm nút WPS hoặc chạy `h196a-trial-keep` qua SSH để giữ OpenWrt,
-không thì máy tự quay về firmware gốc. Chi tiết cơ chế và phục hồi: `docs/FLASHING.md`.
+**Bản này dùng OpenWrt lâu dài: đã tắt chế độ chạy thử 15 phút** (image có sẵn `/etc/h196a-trial-committed`), nên máy không
+tự quay về firmware ZTE nữa. Slot firmware ZTE gốc (`peer_slot`) vẫn được giữ nguyên làm dự phòng; muốn quay về thì chạy
+tay `zte-return-to-stock --confirm-erase` qua SSH. Nếu OpenWrt lên mà không vào được mạng: giữ nút Reset khi khởi động đến khi
+đèn đỏ nháy nhanh (Failsafe), rồi SSH vào 192.168.1.1. Chi tiết: `docs/FLASHING.md`.
 
 **Không bao giờ chọn "Force upgrade"** khi LuCI báo image check failed. Kiểm tra lại đúng file `.bin` (không phải file `.zip`).
 
