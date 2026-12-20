@@ -11,6 +11,9 @@ Tách từ `gianguyen14/h196a-openwrt` (commit `2c6ef39`, 19/12/2026) và **khô
   80+80 MHz. Khi AP phát 160 MHz (thường ở kênh 100–128), client chọn 160 MHz và mọi gói xác thực đều hỏng
   (`authentication … timed out`). Bản vá `target/patches-mt76/911-*.patch` bỏ khai báo 160 MHz cho MT7663.
   Bản vá `910-*.patch` (không bật chế độ DFS khi chỉ chạy client) vẫn giữ.
+- **Sửa Reboot làm máy tắt hẳn:** đoạn tắt WiFi khi khởi động lại (`901`) gỡ đăng ký mac80211 và bị treo trên máy
+  V9.0.1. Bản vá `912-*.patch` chỉ dừng IRQ/worker/DMA; phần PCIe vẫn reset và ngắt nguồn chip WiFi trước khi khởi động lại.
+- **Đèn trạng thái:** xanh lá sáng đứng khi có Internet (có default route), đỏ sáng đứng khi mất mạng, không nháy.
 - **Cấu hình mặc định** (`target/base-files/etc/uci-defaults/98-h196a-local`, chạy ở lần khởi động đầu):
   LAN `192.168.41.1/24`, hostname `H196A`, múi giờ Asia/Ho Chi Minh, Country Code Wi-Fi `VN`.
 - **Tự đăng Release:** mỗi lần build trên nhánh `main` thành công, GitHub Actions tạo một Release `build-N` chứa

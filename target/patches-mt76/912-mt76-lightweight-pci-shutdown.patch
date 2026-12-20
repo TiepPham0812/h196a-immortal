@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: H196A OpenWrt Port <h196a@openwrt.local>
+Date: Sun, 20 Dec 2026 22:50:00 +0700
+Subject: [PATCH] wifi: mt76: make the mt7603/mt7615 PCI shutdown lightweight
+
+The .shutdown handlers added for warm reboot (901) unregister the
+devices from mac80211. On a ZTE H196A V9 (hardware V9.0.1, HeYangTek
+SPI-NAND) this hangs `reboot`: the board goes dark and never restarts.
+Unloading mt7615e/mt7603e by hand and then rebooting works, and the
+PCIe host .shutdown (PERST# + endpoint power off) is enough for the
+next boot to probe the radios.
+
+Only quiesce in .shutdown: disable the IRQ, the IRQ tasklet and the TX
+worker, and clear bus mastering.
+---
+--- a/mt7603/pci.c
++++ b/mt7603/pci.c
+@@ -75,14 +75,17 @@
+ mt76pci_shutdown(struct pci_dev *pdev)
+ {
+ 	struct mt76_dev *mdev = pci_get_drvdata(pdev);
+-	struct mt7603_dev *dev;
+ 
+ 	if (!mdev)
+ 		return;
+ 
+-	dev = container_of(mdev, struct mt7603_dev, mt76);
+-	mt7603_unregister_device(dev);
+-	devm_free_irq(&pdev->dev, pdev->irq, dev);
++	/* Lightweight quiesce only: unregistering from mac80211 here hangs
++	 * warm reboot on ZTE H196A V9. Stop interrupts, workers and DMA; the
++	 * PCIe host .shutdown then asserts PERST# and cuts endpoint power.
++	 */
++	disable_irq(pdev->irq);
++	tasklet_disable(&mdev->irq_tasklet);
++	mt76_worker_disable(&mdev->tx_worker);
+ 	pci_clear_master(pdev);
+ }
+ 
+--- a/mt7615/pci.c
++++ b/mt7615/pci.c
+@@ -70,10 +70,18 @@
+ 
+ static void mt7615_pci_shutdown(struct pci_dev *pdev)
+ {
+-	if (!pci_get_drvdata(pdev))
++	struct mt76_dev *mdev = pci_get_drvdata(pdev);
++
++	if (!mdev)
+ 		return;
+ 
+-	mt7615_pci_remove(pdev);
++	/* Lightweight quiesce only (see mt7603): a full remove from the
++	 * reboot path hangs on ZTE H196A V9, while the PCIe host .shutdown
++	 * resets and powers off the endpoint anyway.
++	 */
++	disable_irq(pdev->irq);
++	tasklet_disable(&mdev->irq_tasklet);
++	mt76_worker_disable(&mdev->tx_worker);
+ 	pci_clear_master(pdev);
+ }
+ 
