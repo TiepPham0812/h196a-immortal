@@ -55,6 +55,7 @@ cp -a "$project/target/base-files/." "$target/base-files/"
 chmod +x "$target/base-files/etc/board.d/01_leds" \
          "$target/base-files/etc/board.d/02_network" \
          "$target/base-files/etc/hotplug.d/ieee80211/05-fix-wifi-mac" \
+         "$target/base-files/etc/hotplug.d/iface/95-h196a-status-led" \
          "$target/base-files/etc/init.d/h196a-trial" \
          "$target/base-files/etc/rc.wps/10-h196a-trial" \
          "$target/base-files/etc/uci-defaults/98-h196a-local" \

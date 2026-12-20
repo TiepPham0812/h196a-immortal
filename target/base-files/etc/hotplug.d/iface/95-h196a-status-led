@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# H196A status LED: steady green when a default route exists (Internet),
+# steady red when it does not. No blinking.
+
+G=/sys/class/leds/green:status
+R=/sys/class/leds/red:status
+[ -d "$G" ] && [ -d "$R" ] || exit 0
+# Leave the LEDs to the trial-boot blink while a trial is armed.
+[ -f /etc/h196a-trial-armed ] && [ ! -f /etc/h196a-trial-committed ] && exit 0
+
+if ubus call network.interface dump 2>/dev/null |
+   jsonfilter -e '@.interface[@.up=true].route[@.target="0.0.0.0"]' 2>/dev/null |
+   grep -q .; then
+	on=$G; off=$R
+else
+	on=$R; off=$G
+fi
+echo none > "$off/trigger"; echo 0 > "$off/brightness"
+echo none > "$on/trigger"; echo 1 > "$on/brightness"
